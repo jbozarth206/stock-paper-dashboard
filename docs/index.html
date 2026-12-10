@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stock Paper">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Stock forward paper test — PAPER ONLY</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="row1">
+    <div class="logo">STOCKS <span>//</span> <b>PAPER</b></div>
+    <div class="paper">PAPER TRADING<br>NOT REAL MONEY</div>
+  </div>
+  <div class="row2"><span id="clock">--:--:--</span><span id="fresh" class="mut">loading…</span></div>
+</header>
+<main>
+  <div class="banner"><b>PAPER TRADING — not real money.</b> Hypothetical $100,000 per strategy, 10 bps slippage per side. No broker, no orders, no account is connected. Signals are logged at the close, before the fills they cause.</div>
+  <div id="alert"></div>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-t="combo">50/50 COMBINED</button>
+    <button class="tab" data-t="dualmom">DUAL MOM</button>
+    <button class="tab" data-t="donchian">DONCHIAN</button>
+  </div>
+
+  <section class="card hero" id="hero">
+    <div class="ch"><span id="hero-title">FORWARD PAPER TEST</span><span class="right" id="livepill"></span></div>
+    <div id="hero-body"></div>
+  </section>
+
+  <section class="card" id="chartcard">
+    <div class="ch"><span>EQUITY VS SPY</span><span class="right" id="chart-sub"></span></div>
+    <div id="chart-body"></div>
+  </section>
+
+  <section class="card" id="poscard">
+    <div class="ch"><span>HYPOTHETICAL POSITIONS</span><span class="right" id="pos-sub"></span></div>
+    <div id="pos-body"></div>
+  </section>
+
+  <section class="card" id="pendcard">
+    <div class="ch"><span>PENDING ORDERS</span><span class="right">fill at next open</span></div>
+    <div id="pend-body"></div>
+  </section>
+
+  <section class="card" id="tradecard">
+    <div class="ch"><span>TRADES &amp; SIGNALS</span><span class="right" id="trade-sub"></span></div>
+    <div id="trade-body"></div>
+  </section>
+
+  <section class="card" id="btcard">
+    <div class="ch"><span>BACKTEST REFERENCE</span><span class="right">out-of-sample, not forward</span></div>
+    <div id="bt-body"></div>
+  </section>
+
+  <section class="card about">
+    <div class="ch"><span>HOW THIS WORKS</span></div>
+    <ul>
+      <li><b>Strategies.</b> <span class="blue">Dual momentum</span>: once a month hold the 3 strongest of 15 ETFs (252-day return). <span class="teal">Donchian</span>: buy an ETF at a new 55-day high, sell on a 20-day low or a 3×ATR stop. $100k hypothetical each; the 50/50 view is the two added together and halved, no rebalancing.</li>
+      <li><b>Forward log.</b> A script records each day's signals after the close (before the next open) and appends them to an append-only log. Nothing is edited later, so this is real out-of-sample evidence, unlike the backtest.</li>
+      <li><b>Daily vs live.</b> Equity curve, trades and signals update <b>once a day</b> after the close. Position marks and today's P&amp;L update <b>live</b> during market hours when a quote feed is reachable, otherwise this page shows the last daily close and says so.</li>
+      <li><b>Caveats.</b> Fills are modelled at the next open ± 10 bps, not real executions. Prices are dividend-adjusted, so unrealized P&amp;L can differ slightly from a brokerage. Taxes and cash interest are ignored. Small samples are noise: judge after months, not days.</li>
+    </ul>
+  </section>
+</main>
+<footer>PAPER ONLY · research tool, not investment advice · no profits promised<br><a href="https://github.com/jbozarth206/stock-paper-dashboard" style="color:var(--teal)">source</a></footer>
+<script src="app.js"></script>
+</body>
+</html>
