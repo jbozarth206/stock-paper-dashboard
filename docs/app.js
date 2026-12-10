@@ -31,7 +31,7 @@ async function jget(url) {
   if (!r.ok) throw new Error(r.status); return r.json();
 }
 async function loadState() {
-  try { S = await jget(RAW + 'state.json'); }
+  try { try { S = await jget(RAW + 'state.json'); } catch (e0) { await new Promise(r => setTimeout(r, 1500)); S = await jget(RAW + 'state.json'); } }
   catch (e) { try { S = await jget('data/state.json'); } catch (e2) { if (!S) S = {status: 'error'}; } }
   lastLoad = Date.now(); render();
 }
