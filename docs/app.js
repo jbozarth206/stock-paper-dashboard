@@ -121,7 +121,7 @@ function render() {
   }
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   $('hero-title').textContent = TAB === 'combo' ? '50/50 COMBINED · FORWARD TEST' : S.strategies && S.strategies[TAB] ? S.strategies[TAB].label.toUpperCase() + ' · FORWARD TEST' : 'FORWARD TEST';
-  if (TAB === 'active') return renderActive();
+  if (TAB === 'active') { alertEl.innerHTML = ''; alertEl.className = ''; return renderActive(); }
   setCardTitles(false);
   renderBacktest();
   if (S.status !== 'live' || !S.strategies.dualmom || !S.strategies.donchian) return renderEmpty();
