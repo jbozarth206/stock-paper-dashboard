@@ -1,1 +1,1 @@
-{"schema":1,"generated_at_utc":"2026-12-25T14:53:12+00:00","generated_at_et":"2026-12-25T09:53:12-05:00","last_bar":"2026-12-24","source":"yahoo-chart (server-side, keyless)","quotes":{"SPY":{"price":740.23,"prev_close":734.44,"t":1798135200}}}
+{"schema":1,"generated_at_utc":"2026-12-28T14:32:43+00:00","generated_at_et":"2026-12-28T09:32:43-05:00","last_bar":"2026-12-24","source":"yahoo-chart (server-side, keyless)","quotes":{"SPY":{"price":736.665,"prev_close":740.21,"t":1798468362}},"active_generated_at_et":"2026-12-28T09:32:21-05:00"}
