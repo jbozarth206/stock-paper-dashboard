@@ -13,7 +13,7 @@ const spct = (x, d = 2) => x == null || isNaN(x) ? '—' : (x >= 0 ? '+' : '') +
 const px2 = n => n == null ? '—' : Number(n).toFixed(2);
 const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : 'mut';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const fmtDate = d => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}); };
+const fmtDate = d => { if (d === 'start') return 'start'; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}); };
 const fmtET = iso => new Date(iso).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: ET}) + ' ET';
 const ago = s => s < 90 ? Math.round(s) + 's' : s < 5400 ? Math.round(s / 60) + ' min' : s < 172800 ? (s / 3600).toFixed(1) + ' h' : Math.round(s / 86400) + ' d';
 
@@ -24,7 +24,7 @@ function etNow() {
 }
 const marketHours = () => { const n = etNow(); return !['Sat', 'Sun'].includes(n.wd) && n.mins >= 570 && n.mins < 960; };   // 9:30–16:00 ET (holidays caught by stale quote time)
 
-let S = null, QJ = null, LIVE = {quotes: {}, src: null, at: 0, fails: 0, pauseUntil: 0, note: ''}, TAB = 'combo', lastLoad = 0;
+let S = null, QJ = null, A = null, LIVE = {quotes: {}, src: null, at: 0, fails: 0, pauseUntil: 0, note: ''}, TAB = 'combo', lastLoad = 0;
 
 async function jget(url) {
   const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000), {cache: 'no-store'});
@@ -33,6 +33,7 @@ async function jget(url) {
 async function loadState() {
   try { try { S = await jget(RAW + 'state.json'); } catch (e0) { await new Promise(r => setTimeout(r, 1500)); S = await jget(RAW + 'state.json'); } }
   catch (e) { try { S = await jget('data/state.json'); } catch (e2) { if (!S) S = {status: 'error'}; } }
+  try { A = await jget(RAW + 'active.json'); } catch (e) { if (S && S.active) A = S.active; }
   lastLoad = Date.now(); render();
 }
 
@@ -120,6 +121,8 @@ function render() {
   }
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   $('hero-title').textContent = TAB === 'combo' ? '50/50 COMBINED · FORWARD TEST' : S.strategies && S.strategies[TAB] ? S.strategies[TAB].label.toUpperCase() + ' · FORWARD TEST' : 'FORWARD TEST';
+  if (TAB === 'active') return renderActive();
+  setCardTitles(false);
   renderBacktest();
   if (S.status !== 'live' || !S.strategies.dualmom || !S.strategies.donchian) return renderEmpty();
   const dm = stratView('dualmom'), dc = stratView('donchian');
@@ -232,10 +235,105 @@ function renderBacktest() {
   <div class="note"><b style="color:#cbd5de">Plain read:</b> nothing here beat simply holding SPY on return. Dual momentum matched it with a shallower worst drop (-24% vs -34%), but that edge isn't statistically distinguishable from luck and one setting change cut it to 6%. Donchian earned less (6%) but fell far less and moves differently from the market. The case for these is smoother drawdowns, not higher profit. RSI(2) and pullback were rejected. ${b.ten_bps ? '<br>' + esc(b.ten_bps) : ''}</div>`;
 }
 
+/* ---------------- Active (3+/day) intraday paper strategy ---------------- */
+const SETUP_LBL = {orb_breakout: 'ORB breakout', vwap_reclaim: 'VWAP reclaim', rsi_dip: 'RSI dip', momentum_pop: 'Momentum pop', ranked_quota: 'Quota fill'};
+const setupTag = s => `<span class="tag ${s === 'ranked_quota' ? 'q' : 'ac'}">${esc(SETUP_LBL[s] || s || '')}</span>`;
+const fmtT = iso => iso ? new Date(iso).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: ET}) : '—';
+const fmtDT = iso => iso ? new Date(iso).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: ET}) : '—';
+function setCardTitles(active) {
+  const set = (id, txt) => { const el = document.querySelector(`#${id} .ch span`); if (el) el.textContent = txt; };
+  set('chartcard', active ? 'ACTIVE EQUITY VS SPY' : 'EQUITY VS SPY');
+  set('poscard', active ? 'OPEN PAPER POSITIONS' : 'HYPOTHETICAL POSITIONS');
+  set('pendcard', active ? 'LEARNING BY SETUP TYPE' : 'PENDING ORDERS');
+  set('tradecard', active ? 'CLOSED PAPER TRADES' : 'TRADES & SIGNALS');
+  set('btcard', active ? 'RULES & BACKTEST CHECK' : 'BACKTEST REFERENCE');
+  const pr = document.querySelector('#pendcard .ch .right'); if (pr) pr.textContent = active ? 'forward log' : 'fill at next open';
+  const br = document.querySelector('#btcard .ch .right'); if (br) br.textContent = active ? 'paper only' : 'out-of-sample, not forward';
+}
+function renderActive() {
+  setCardTitles(true);
+  $('hero-title').textContent = 'ACTIVE (3+/DAY) · INTRADAY PAPER TEST';
+  const a = A;
+  const n = etNow();
+  if (!a) {
+    $('livepill').innerHTML = '';
+    $('hero-body').innerHTML = `<div class="empty"><div class="big">Active paper trader ready</div>First trades at Monday's 9:30 AM ET open.<br><span class="mut">Waiting for the first publish of the active paper log.</span></div>`;
+    for (const id of ['chart-body', 'pos-body', 'pend-body', 'trade-body', 'bt-body']) $(id).innerHTML = `<div class="empty mut">No active-strategy data published yet.</div>`;
+    return;
+  }
+  const ageMin = (Date.now() - Date.parse(a.generated_at_utc)) / 60000;
+  $('livepill').innerHTML = marketHours() ? (ageMin < 15 ? `<span class="pill live"><span class="dot"></span>UPDATED ${Math.round(ageMin)} MIN AGO</span>` : `<span class="pill warn2">LAST UPDATE ${esc(fmtDT(a.generated_at_et))}</span>`)
+    : `<span class="pill daily">MARKET CLOSED</span>`;
+  const ready = a.status !== 'live';
+  const eq = a.equity, ret = a.total_return, spyRet = a.spy_return;
+  const st = a.stats || {};
+  const cnt = a.entries_today || 0, tgt = a.quota_target || 3;
+  const todayWord = a.session === n.date ? 'TODAY' : (a.session ? `SESSION ${fmtDate(a.session).toUpperCase()}` : 'TODAY');
+  $('hero-body').innerHTML = `
+  ${ready ? `<div class="empty"><div class="big">Active paper trader ready — first trades at Monday's 9:30 AM ET open</div><span class="mut">$100,000 hypothetical · long-only · 10 bps slippage per side · flat by 3:50 PM ET daily.</span></div>` : ''}
+  <div class="hero-main"><div><div class="lbl">PAPER EQUITY</div>
+    <div class="bignum">${money(eq)}</div><div class="sub">started ${money(a.cash_start, 0)} · forward start ${fmtDate(a.forward_start)}${a.last_bar_et ? ' · last 5m bar ' + fmtDT(a.last_bar_et) : ''}</div></div>
+    <div class="hero-stats"><div><div class="lbl">TOTAL RETURN</div><div class="num ${cls(ret)}">${spct(ret)}</div></div>
+    <div><div class="lbl">SPY</div><div class="num ${cls(spyRet)}">${spct(spyRet)}</div></div></div></div>
+  <div style="padding:4px 0 2px"><div class="lbl" style="padding:0 14px">${todayWord}'S ENTRIES VS 3/DAY TARGET</div>
+    <div class="prog"><i style="width:${Math.min(100, cnt / tgt * 100)}%"></i></div>
+    <div class="sub" style="padding:2px 14px 0"><b style="color:var(--text)">${cnt} / ${tgt}${todayWord === 'TODAY' ? ' today' : ''}</b> · ${a.pure_today || 0} pure-signal · ${a.quota_today || 0} quota-fill${a.halted_today ? ' · <span class="down">daily loss limit hit: new entries halted</span>' : ''}</div></div>
+  <div class="statgrid">
+    <div class="stat"><div class="lbl">${todayWord}'S P&amp;L</div><div class="v ${cls(a.today_pnl)}">${a.session ? smoney(a.today_pnl) : '—'}</div></div>
+    <div class="stat"><div class="lbl">MAX DRAWDOWN</div><div class="v ${a.max_drawdown < -0.0005 ? 'down' : 'mut'}">${((a.max_drawdown || 0) * 100).toFixed(2)}%</div></div>
+    <div class="stat"><div class="lbl">WIN RATE</div><div class="v">${st.win_rate == null ? '—' : (st.win_rate * 100).toFixed(0) + '%'} <span class="mut" style="font-size:12px">${st.n ? `· ${st.wins}/${st.n}` : ''}</span></div></div>
+    <div class="stat"><div class="lbl">PROFIT FACTOR</div><div class="v">${st.profit_factor == null ? '—' : st.profit_factor.toFixed(2)}</div></div>
+    <div class="stat"><div class="lbl">AVG WIN / AVG LOSS</div><div class="v" style="font-size:15px"><span class="up">${st.avg_win == null ? '—' : smoney(st.avg_win, 0)}</span> / <span class="down">${st.avg_loss == null ? '—' : smoney(st.avg_loss, 0)}</span></div></div>
+    <div class="stat"><div class="lbl">CASH</div><div class="v">${money(a.cash, 0)}</div></div>
+  </div>
+  ${(a.daily || []).length < 20 ? `<div class="note">${(a.daily || []).length} session${(a.daily || []).length === 1 ? '' : 's'} of forward data: short runs are mostly noise. Judge over weeks to months. Paper only, no profits promised.</div>` : ''}`;
+
+  const daily = a.daily || [];
+  if (!daily.length) {
+    $('chart-body').innerHTML = `<div class="empty mut">The equity curve vs SPY starts after today's first 5-minute bars.</div>`; $('chart-sub').textContent = '';
+  } else {
+    const ser = [{d: 'start', v: a.cash_start}].concat(daily.map(x => ({d: x.date, v: x.equity})));
+    const sp = [{d: 'start', v: a.cash_start}].concat(daily.filter(x => x.spy != null).map(x => ({d: x.date, v: x.spy})));
+    $('chart-sub').textContent = `since ${fmtDate(a.forward_start)}`;
+    $('chart-body').innerHTML = `<div class="chartbox"><canvas id="cv"></canvas></div>
+      <div class="legend"><span><i style="background:var(--teal)"></i>Active (3+/day)</span><span><i style="background:var(--amber)"></i>SPY (buy &amp; hold)</span><span class="dim">end-of-day equity</span></div>
+      <div class="readout" id="readout">${ser.length < 3 ? 'Only one session so far — the line appears after the next session.' : 'Touch the chart to see values.'}</div>
+      ${(a.intraday_today || []).length ? `<div class="note">Latest session intraday: ${a.intraday_today.length} five-minute equity marks, last ${money(a.intraday_today[a.intraday_today.length - 1][1])} at ${fmtT(a.intraday_today[a.intraday_today.length - 1][0])} ET.</div>` : ''}`;
+    drawChart($('cv'), ser, sp, a.cash_start);
+  }
+
+  const pos = a.positions || [];
+  $('pos-sub').textContent = pos.length ? `${pos.length} open · marked at last 5m close` : '';
+  $('pos-body').innerHTML = pos.length ? `<div class="tblwrap"><table class="tbl"><tr><th>SYMBOL</th><th>ENTRY</th><th>MARK</th><th>STOP / TARGET</th><th>UNREAL. P&amp;L</th></tr>
+    ${pos.map(p => `<tr><td><b>${esc(p.symbol)}</b>${setupTag(p.setup_type)}<small>${p.shares} sh · in ${fmtT(p.entry_time_et)}</small></td><td>${px2(p.entry_px)}</td><td>${px2(p.mark)}</td><td>${px2(p.stop)}<small>tgt ${px2(p.target)}</small></td><td class="${cls(p.unrealized)}">${smoney(p.unrealized, 0)}<small class="${cls(p.unrealized)}">${spct(p.unrealized_pct, 2)}</small></td></tr>`).join('')}</table></div>
+    <div class="note">Marks are the last completed 5-minute close; unrealized P&amp;L assumes the 10 bps exit slippage. All positions are closed at 3:50 PM ET.</div>`
+    : `<div class="empty mut">${ready ? 'No positions yet — the active paper trader starts at the open.' : 'No open paper positions right now (flat).'}</div>`;
+  if ((a.pending || []).length) $('pos-body').innerHTML += `<div class="note">Queued for the next 5m open: ${a.pending.map(p => `<b>${esc(p.symbol)}</b> (${esc(SETUP_LBL[p.setup_type] || p.setup_type)})`).join(', ')}</div>`;
+
+  const su = a.setups || {};
+  const keys = ['orb_breakout', 'vwap_reclaim', 'rsi_dip', 'momentum_pop', 'ranked_quota'];
+  $('pend-body').innerHTML = `<div class="tblwrap"><table class="tbl"><tr><th>SETUP</th><th>TRADES</th><th>WIN RATE</th><th>AVG WIN</th><th>AVG LOSS</th><th>TOTAL P&amp;L</th></tr>
+    ${keys.map(k => { const v = su[k] || {}; return `<tr><td>${esc(SETUP_LBL[k])}</td><td>${v.n || 0}</td><td>${v.win_rate == null ? '—' : (v.win_rate * 100).toFixed(0) + '%'}</td><td class="up">${v.avg_win == null ? '—' : smoney(v.avg_win, 0)}</td><td class="down">${v.avg_loss == null ? '—' : smoney(v.avg_loss, 0)}</td><td class="${cls(v.total_pnl)}">${v.n ? smoney(v.total_pnl, 0) : '—'}</td></tr>`; }).join('')}</table></div>
+    <div class="note">Pure-signal trades fired on their own rules. <b>Quota fill</b> trades were added only to reach the 3/day minimum (checkpoints 10:30, 12:30, 2:30 PM ET). Comparing them shows whether forcing 3 trades a day helps or hurts.</div>`;
+
+  const tr = a.trades || [];
+  $('trade-sub').textContent = tr.length ? `${st.n || tr.length} closed` : '';
+  $('trade-body').innerHTML = tr.length ? `<div class="list">${tr.slice(0, 30).map(c => `<div class="li"><div><b>${esc(c.symbol)}</b>${setupTag(c.setup_type)}<span class="tag">${esc((c.exit_reason || '').toUpperCase())}</span><div class="sub">${fmtDT(c.entry_time_et)} → ${fmtT(c.exit_time_et)} ET · held ${c.hold_min} min</div></div><div class="r"><span class="${cls(c.pnl)}"><b>${smoney(c.pnl)}</b></span><div class="sub">${px2(c.entry_px)} → ${px2(c.exit_px)} (${spct(c.pnl_pct, 2)})</div></div></div>`).join('')}</div>`
+    + (a.late_events ? `<div class="note"><span class="tag late">LATE</span> ${a.late_events} event(s) were logged more than 15 min after their fill time (caught up after a missed run).</div>` : '')
+    : `<div class="empty mut">No closed paper trades yet.</div>`;
+
+  const R = a.rules || {};
+  $('bt-body').innerHTML = `<div class="note" style="padding-top:10px">
+    <b style="color:#cbd5de">Rules.</b> 18 liquid large caps/ETFs: ${esc((a.universe || []).join(', '))}. Every 5 minutes in market hours, completed 5m bars are scored for four setups: opening-range breakout, VWAP reclaim, RSI(5) dip bounce, momentum pop vs SPY. Fills at the next 5m open ± 10 bps slippage, $0 commission. ${Math.round((R.pos_frac || 0.18) * 100)}% of equity per trade, max ${R.max_pos || 5} open, one entry per symbol per day. Stop ${R.stop_atr || 1.5}×ATR(14), target ${R.target_atr || 2.25}×ATR, everything flat at 3:50 PM ET. Daily loss limit −${Math.round((R.daily_loss_limit || 0.03) * 100)}% halts new entries for the day.<br><br>
+    <b style="color:#cbd5de">3/day floor.</b> If fewer than 1 / 2 / 3 entries have happened by 10:30 AM / 12:30 PM / 2:30 PM ET, the highest-ranked symbol by momentum/relative strength is bought and tagged <i>quota fill</i>.<br><br>
+    <b style="color:#cbd5de">Backtest check.</b> ${a.backtest_note ? esc(a.backtest_note) : 'Not available.'} Backtests are not forward evidence; this tab shows the forward paper log only.</div>`;
+}
+
 /* ---------------- wiring ---------------- */
 $('tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { TAB = t.dataset.t; render(); } });
 setInterval(() => { const n = etNow(); $('clock').textContent = `${pad(n.h)}:${pad(n.m)}:${pad(n.s)} ET`; }, 1000);
 setInterval(loadState, 5 * 60 * 1000);
+setInterval(() => { if (marketHours() && TAB === 'active') loadState(); }, 60 * 1000);
 setInterval(() => { if (marketHours()) loadQuotes(); }, 45 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (Date.now() - lastLoad > 60000) loadState().then(loadQuotes); else loadQuotes(); } });
 window.addEventListener('resize', () => { if (S && S.status === 'live') render(); });
