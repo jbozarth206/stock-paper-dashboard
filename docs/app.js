@@ -318,8 +318,10 @@ function renderActive() {
 
   const tr = a.trades || [];
   $('trade-sub').textContent = tr.length ? `${st.n || tr.length} closed` : '';
-  $('trade-body').innerHTML = tr.length ? `<div class="list">${tr.slice(0, 30).map(c => `<div class="li"><div><b>${esc(c.symbol)}</b>${setupTag(c.setup_type)}<span class="tag">${esc((c.exit_reason || '').toUpperCase())}</span><div class="sub">${fmtDT(c.entry_time_et)} → ${fmtT(c.exit_time_et)} ET · held ${c.hold_min} min</div></div><div class="r"><span class="${cls(c.pnl)}"><b>${smoney(c.pnl)}</b></span><div class="sub">${px2(c.entry_px)} → ${px2(c.exit_px)} (${spct(c.pnl_pct, 2)})</div></div></div>`).join('')}</div>`
-    + (a.late_events ? `<div class="note"><span class="tag late">LATE</span> ${a.late_events} event(s) were logged more than 15 min after their fill time (caught up after a missed run).</div>` : '')
+  $('trade-body').innerHTML = tr.length ? `<div class="list">${tr.slice(0, 30).map(c => `<div class="li"><div><b>${esc(c.symbol)}</b>${setupTag(c.setup_type)}<span class="tag">${esc((c.exit_reason || '').toUpperCase())}</span>${c.late ? '<span class="tag late">LATE</span>' : ''}${c.reconstructed ? '<span class="tag">REBUILT</span>' : ''}<div class="sub">${fmtDT(c.entry_time_et)} → ${fmtT(c.exit_time_et)} ET · held ${c.hold_min} min</div></div><div class="r"><span class="${cls(c.pnl)}"><b>${smoney(c.pnl)}</b></span><div class="sub">${px2(c.entry_px)} → ${px2(c.exit_px)} (${spct(c.pnl_pct, 2)})</div></div></div>`).join('')}</div>`
+    + (a.late_trades != null ? (a.late_trades ? `<div class="note"><span class="tag late">LATE</span> ${a.late_trades} of ${st.n || tr.length} closed trades have an entry or exit logged more than 15 min after the fill (the computer paused and caught up). Treat those as weaker evidence.</div>` : '') : (a.late_events ? `<div class="note"><span class="tag late">LATE</span> ${a.late_events} event(s) were logged more than 15 min after their fill time (caught up after a missed run).</div>` : ''))
+    + (a.correction_note ? `<div class="note"><span class="tag">CORRECTED</span> ${esc(a.correction_note)}</div>` : '')
+    + (a.ledger_check && a.ledger_check.ok === false ? `<div class="note down">Ledger check failed: the trade log and these stats disagree. Treat the numbers as unverified until fixed.</div>` : '')
     : `<div class="empty mut">No closed paper trades yet.</div>`;
 
   const R = a.rules || {};
